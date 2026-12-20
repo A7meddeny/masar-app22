@@ -10,12 +10,12 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        // ⚠️ يطابق التطبيق المسجّل في Firebase (google-services.json)
-        applicationId = "com.masar.maintenance"
+        // اسم حزمة مستقل — لا يتعارض مع تطبيق الصيانة (com.masar.maintenance) ولا مع تطبيق المناديب القديم
+        applicationId = "com.alhadeel.driver"
         minSdk = 24
         targetSdk = 34
-        versionCode = 21
-        versionName = "2.0.1"
+        versionCode = 22
+        versionName = "2.0.2"
         resourceConfigurations += listOf("ar", "en")
         vectorDrawables { useSupportLibrary = true }
     }
