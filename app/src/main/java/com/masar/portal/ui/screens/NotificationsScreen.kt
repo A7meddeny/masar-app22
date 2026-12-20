@@ -41,6 +41,7 @@ fun NotificationsScreen(baseUrl: String, nid: String, token: String, seenId: Int
     LaunchedEffect(Unit) { MasarApp.instance.pushEvents.collect { load() } }
 
     val today = LocalDate.now().toString()
+    val lblToday = t("today"); val lblEarlier = t("earlier")
     LazyColumn(Modifier.fillMaxSize().background(Ink), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text(t("notifications"), style = MaterialTheme.typography.headlineLarge, color = TxtPrimary, fontWeight = FontWeight.ExtraBold) }
         if (needPermission) item {
@@ -56,7 +57,7 @@ fun NotificationsScreen(baseUrl: String, nid: String, token: String, seenId: Int
             Text("🔔\n" + t("notif_empty"), color = TxtDim, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 60.dp))
         }
         val (todays, older) = items.partition { (it.created_at ?: "").startsWith(today) }
-        listOf(t("today") to todays, t("earlier") to older).forEach { (title, list) ->
+        listOf(lblToday to todays, lblEarlier to older).forEach { (title, list) ->
             if (list.isNotEmpty()) {
                 item { Text(title, color = TxtDim, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp)) }
                 items(list, key = { it.id }) { n -> NotifRow(n, unread = n.id > firstSeen, onClick = {
