@@ -5,6 +5,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
@@ -83,9 +86,37 @@ class MasarApi(private val baseUrl: String, private val lang: String = "ar") {
         try {
             val url = "$baseUrl/api/portal.php?action=app_me&nid=${enc(nid)}&token=${enc(token)}"
             val res = httpGet(url)
-            json.decodeFromString<MeResponse>(res)
+            decodeMeTolerant(res)
         } catch (e: Exception) {
             MeResponse(ok = false, error = "تعذّر الاتصال: ${e.message ?: ""}")
+        }
+    }
+
+    /**
+     * فكّ استجابة app_me بتسامح: PHP قد يرجّع [] أو false بدل كائن فارغ،
+     * فنحذف أي حقل لا يطابق نوعه بدل أن تفشل الشاشة كاملة.
+     */
+    private fun decodeMeTolerant(res: String): MeResponse {
+        val root = try { json.parseToJsonElement(res) as? JsonObject } catch (e: Exception) { null }
+            ?: throw IllegalStateException(res.take(160).ifBlank { "empty response" })
+        val objKeys = setOf("driver", "orders", "last_day", "perf", "sup", "salary", "upload_dates", "verify", "followup", "ui")
+        val clean = root.filter { (k, v) ->
+            when {
+                k in objKeys -> v is JsonObject
+                k == "vda_week" -> v is JsonArray
+                else -> true
+            }
+        }.toMutableMap()
+        return try {
+            json.decodeFromJsonElement(MeResponse.serializer(), JsonObject(clean))
+        } catch (e: Exception) {
+            // احذف كل حقل يفشل وحده ثم أعد المحاولة
+            for (k in clean.keys.toList()) {
+                if (k == "ok") continue
+                val probe = JsonObject(mapOf("ok" to JsonPrimitive(true), k to clean[k]!!))
+                try { json.decodeFromJsonElement(MeResponse.serializer(), probe) } catch (_: Exception) { clean.remove(k) }
+            }
+            json.decodeFromJsonElement(MeResponse.serializer(), JsonObject(clean))
         }
     }
 

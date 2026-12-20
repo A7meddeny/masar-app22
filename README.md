@@ -24,8 +24,8 @@
 الضغط على الإشعار يفتح الشاشة المناسبة (المحادثة، الطلبات، الرئيسية).
 
 ## معلومات البناء
-- **applicationId: `com.alhadeel.driver`** — مستقل عن تطبيق الصيانة (`com.masar.maintenance`) وتطبيق المناديب القديم (`com.masar.portal`)، فلا يحدث تعارض عند التثبيت.
-- Firebase: مشروع `masar-maintenance` نفسه. يُفضَّل إضافة التطبيق `com.alhadeel.driver` في Firebase Console ← Project settings ← Add app ← Android، ثم استبدال `app/google-services.json` بالملف الجديد وإعادة البناء.
+- **applicationId: `com.masar.maintenance`** — مستقل عن تطبيق الصيانة (`com.masar.maintenance`) وتطبيق المناديب القديم (`com.masar.portal`)، فلا يحدث تعارض عند التثبيت.
+- Firebase: مشروع `masar-maintenance` نفسه. يُفضَّل إضافة التطبيق `com.masar.maintenance` في Firebase Console ← Project settings ← Add app ← Android، ثم استبدال `app/google-services.json` بالملف الجديد وإعادة البناء.
 - التوقيع ثابت (`app/hadeel.jks`) حتى يُحدَّث التطبيق فوق النسخة السابقة دون حذفها. احتفظ بهذا الملف، فبدونه لا يمكن تحديث التطبيق المثبت.
 - البناء على GitHub Actions: أي push على فرع `hadeel-driver` يبني APK الإصدار (release) ويرفعه في Artifacts.
 - محلياً: Android Studio ← Build ← Build APK(s).

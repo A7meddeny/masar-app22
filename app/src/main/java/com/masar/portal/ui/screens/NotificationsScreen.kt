@@ -1,6 +1,7 @@
 package com.masar.portal.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,7 +31,9 @@ fun NotificationsScreen(baseUrl: String, nid: String, token: String, seenId: Int
     val lang = LocalLang.current
     var items by remember { mutableStateOf<List<NotificationItem>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
-    val firstSeen = remember { seenId }
+    val firstSeen0 = remember { seenId }
+    var allRead by remember { mutableStateOf(false) }
+    val firstSeen = if (allRead) Int.MAX_VALUE else firstSeen0
     val api = remember(baseUrl, lang) { MasarApi(baseUrl, lang) }
     suspend fun load() {
         val r = api.fetchNotifications(nid, token)
@@ -43,7 +46,13 @@ fun NotificationsScreen(baseUrl: String, nid: String, token: String, seenId: Int
     val today = LocalDate.now().toString()
     val lblToday = t("today"); val lblEarlier = t("earlier")
     LazyColumn(Modifier.fillMaxSize().background(Ink), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text(t("notifications"), style = MaterialTheme.typography.headlineLarge, color = TxtPrimary, fontWeight = FontWeight.ExtraBold) }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(t("tab_notifications").let { if (it.length < 6) t("notifications") else it }, style = MaterialTheme.typography.headlineLarge, color = TxtPrimary, modifier = Modifier.weight(1f))
+                if (items.any { it.id > firstSeen }) Text(t("mark_all_read"), color = Brand, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { items.maxOfOrNull { it.id }?.let(onSeen); allRead = true })
+            }
+        }
         if (needPermission) item {
             Surface(shape = RoundedCornerShape(16.dp), color = Brand.copy(alpha = .12f)) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -59,7 +68,7 @@ fun NotificationsScreen(baseUrl: String, nid: String, token: String, seenId: Int
         val (todays, older) = items.partition { (it.created_at ?: "").startsWith(today) }
         listOf(lblToday to todays, lblEarlier to older).forEach { (title, list) ->
             if (list.isNotEmpty()) {
-                item { Text(title, color = TxtDim, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp)) }
+                item { Text(title, color = TxtDim, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp)) }
                 items(list, key = { it.id }) { n -> NotifRow(n, unread = n.id > firstSeen, onClick = {
                     onOpen(when (n.kind) { "chat" -> "chat"; "request_approved", "request_rejected", "supervisor_action" -> "services"; "upload" -> "home"; else -> "" })
                 }) }
@@ -72,19 +81,20 @@ fun NotificationsScreen(baseUrl: String, nid: String, token: String, seenId: Int
 private fun NotifRow(n: NotificationItem, unread: Boolean, onClick: () -> Unit) {
     val icon = when (n.kind) {
         "upload" -> "📋"; "request_approved" -> "✅"; "request_rejected" -> "❌"; "chat" -> "💬"
-        "supervisor_action" -> "📩"; "announcement", "broadcast" -> "📣"; "test" -> "🔔"; else -> "🔔"
+        "supervisor_action" -> "📩"; "announcement", "broadcast" -> "📣"; else -> "🔔"
     }
-    Surface(onClick = onClick, shape = RoundedCornerShape(18.dp), color = Ink2,
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (unread) Brand.copy(alpha = .35f) else LineDim)) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(20.dp), color = if (unread) Ink2 else Ink2.copy(alpha = .6f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (unread) Brand.copy(alpha = .25f) else LineDim)) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.Top) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Ink3), contentAlignment = Alignment.Center) { Text(icon, fontSize = 18.sp) }
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(16.dp)).background(Ink3), contentAlignment = Alignment.Center) { Text(icon, fontSize = 20.sp) }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(n.title, color = TxtPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                if (!n.body.isNullOrBlank()) Text(n.body, color = TxtSoft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
-                Text(n.created_at?.take(16) ?: "", color = TxtDim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+                Text(n.title, color = TxtPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                if (!n.body.isNullOrBlank()) Text(n.body, color = if (n.kind == "request_rejected") Red else TxtDim, fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 2.dp))
+                Text(n.created_at?.take(16) ?: "", color = TxtDim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
             }
-            if (unread) Box(Modifier.padding(top = 4.dp).size(9.dp).clip(CircleShape).background(Brand))
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.padding(top = 6.dp).size(10.dp).clip(CircleShape).background(if (unread) Brand else androidx.compose.ui.graphics.Color.Transparent))
         }
     }
 }

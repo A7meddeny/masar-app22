@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.masar.portal.R
 import com.masar.portal.i18n.LocalLang
 import com.masar.portal.i18n.t
 import com.masar.portal.i18n.tf
@@ -42,7 +43,13 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import java.io.ByteArrayOutputStream
 
-private data class Svc(val key: String, val icon: String, val label: String)
+private data class Svc(val key: String, val icon: Int, val label: String)
+
+fun svcIcon(key: String): Int = when (key) {
+    "complaint" -> R.drawable.lc_message_square_warning; "accident" -> R.drawable.lc_triangle_alert
+    "fuel" -> R.drawable.lc_wrench; "leave" -> R.drawable.lc_calendar_days; "advance" -> R.drawable.lc_banknote
+    else -> R.drawable.lc_file_text
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,37 +60,38 @@ fun ServicesScreen(
     val ui = data?.ui ?: UiSettings()
     var open by remember { mutableStateOf<Svc?>(null) }
     val svcs = buildList {
-        if (ui.svc_complaint) add(Svc("complaint", "💬", t("svc_complaint")))
-        if (ui.svc_accident) add(Svc("accident", "🚗", t("svc_accident")))
-        if (ui.svc_fuel) add(Svc("fuel", "🛠️", t("svc_fuel")))
-        if (ui.svc_leave) add(Svc("leave", "📅", t("svc_leave")))
-        if (ui.svc_advance) add(Svc("advance", "💰", t("svc_advance")))
-        if (ui.svc_forms) add(Svc("forms", "📄", t("svc_forms")))
+        if (ui.svc_complaint) add(Svc("complaint", svcIcon("complaint"), t("svc_complaint")))
+        if (ui.svc_accident) add(Svc("accident", svcIcon("accident"), t("svc_accident")))
+        if (ui.svc_fuel) add(Svc("fuel", svcIcon("fuel"), t("svc_fuel")))
+        if (ui.svc_leave) add(Svc("leave", svcIcon("leave"), t("svc_leave")))
+        if (ui.svc_advance) add(Svc("advance", svcIcon("advance"), t("svc_advance")))
+        if (ui.svc_forms) add(Svc("forms", svcIcon("forms"), t("svc_forms")))
     }
     var showFormsChooser by remember { mutableStateOf(false) }
 
     Column(
-        Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(t("services"), style = MaterialTheme.typography.headlineLarge, color = TxtPrimary, fontWeight = FontWeight.ExtraBold)
-        Text(t("services_sub"), style = MaterialTheme.typography.bodySmall, color = TxtDim)
+        Text(t("services"), style = MaterialTheme.typography.headlineLarge, color = TxtPrimary)
+        Text(t("services_sub"), fontSize = 14.sp, color = TxtDim, modifier = Modifier.padding(top = 0.dp))
 
         svcs.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 row.forEach { s ->
+                    val hot = s.key == "forms" && (data?.iforms_count ?: 0) > 0
                     Surface(
                         onClick = { if (s.key == "forms") showFormsChooser = true else open = s },
                         shape = RoundedCornerShape(20.dp), color = Ink2,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (s.key == "forms" && (data?.iforms_count ?: 0) > 0) Brand.copy(alpha = .6f) else LineDim),
-                        modifier = Modifier.weight(1f).height(104.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, if (hot) Brand.copy(alpha = .6f) else LineDim),
+                        modifier = Modifier.weight(1f).aspectRatio(1f),
                     ) {
                         Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Brand.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                                Text(s.icon, fontSize = 22.sp)
+                            Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(Brand.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+                                Lc(s.icon, Brand, 24.dp)
                             }
-                            Spacer(Modifier.height(8.dp))
-                            Text(s.label, color = TxtPrimary, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                            Spacer(Modifier.height(10.dp))
+                            Text(s.label, color = TxtPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                     }
                 }
@@ -93,13 +101,9 @@ fun ServicesScreen(
 
         if (ui.tab_requests) {
             val reqs = remember(data?.history) { flattenHistory(data?.history) }
-            SectionCard(title = t("my_requests")) {
-                if (reqs.isEmpty()) Text(t("no_requests"), color = TxtDim, style = MaterialTheme.typography.bodyMedium)
-                reqs.take(40).forEachIndexed { i, r ->
-                    if (i > 0) ThinDivider()
-                    RequestRow(r)
-                }
-            }
+            Text(t("my_requests"), fontFamily = Tajawal, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TxtPrimary, modifier = Modifier.padding(top = 12.dp))
+            if (reqs.isEmpty()) SectionCard { Text(t("no_requests"), color = TxtDim, fontSize = 14.sp) }
+            reqs.take(40).forEach { r -> RequestCard(r) }
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -108,6 +112,7 @@ fun ServicesScreen(
         ModalBottomSheet(onDismissRequest = { showFormsChooser = false }, containerColor = Ink2) {
             Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 30.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(t("svc_forms"), style = MaterialTheme.typography.titleLarge, color = TxtPrimary)
+                Spacer(Modifier.height(4.dp))
                 OutlinedButton(onClick = { showFormsChooser = false; onOpenForms(false) }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) {
                     Text(t("forms_sign") + ((data?.iforms_count ?: 0).takeIf { it > 0 }?.let { " ($it)" } ?: ""), color = TxtPrimary)
                 }
@@ -126,24 +131,33 @@ fun ServicesScreen(
 }
 
 @Composable
-private fun RequestRow(r: RequestItem) {
+private fun RequestCard(r: RequestItem) {
     val (stTxt, tone) = when (r.status) {
         "approved" -> t("st_approved") to Tone.Success
         "rejected" -> t("st_rejected") to Tone.Danger
         else -> t("st_pending") to Tone.Warning
     }
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+    SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(t("svc_" + r.type).let { if (it.startsWith("svc_")) r.type else it }, color = TxtPrimary, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(8.dp))
-            Text("#${r.id}", color = Brand, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Ink3), contentAlignment = Alignment.Center) { Lc(svcIcon(r.type), TxtDim, 20.dp) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(t("svc_" + r.type).let { if (it.startsWith("svc_")) r.type else it }, color = TxtPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Text("\u2066#${r.id}\u2069", color = TxtDim, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(r.created_at?.take(16) ?: "", color = TxtDim, fontSize = 12.sp)
+            }
             StatusChip(stTxt, tone)
         }
-        Text(r.created_at?.take(16) ?: "", color = TxtDim, style = MaterialTheme.typography.labelSmall)
-        if (!r.details.isNullOrBlank()) Text(r.details, color = TxtSoft, style = MaterialTheme.typography.bodySmall, maxLines = 3, modifier = Modifier.padding(top = 4.dp))
-        if (!r.review_note.isNullOrBlank()) Text(t("sup_reply") + " " + r.review_note, color = if (r.status == "rejected") Red else Green,
-            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+        if (!r.details.isNullOrBlank()) Text(r.details, color = TxtPrimary, fontSize = 14.sp, lineHeight = 22.sp, maxLines = 4, modifier = Modifier.padding(top = 12.dp))
+        if (!r.review_note.isNullOrBlank()) {
+            Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ink3).padding(12.dp)) {
+                Text(t("sup_reply"), color = TxtDim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(r.review_note, color = TxtPrimary, fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
     }
 }
 
@@ -176,59 +190,37 @@ private fun ServiceForm(type: String, label: String, baseUrl: String, nid: Strin
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { if (it != null) photo = it }
     val needDetails = t("need_details"); val needAmount = t("need_amount"); val sentOk = t("sent_ok")
 
-    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(label, style = MaterialTheme.typography.titleLarge, color = TxtPrimary, fontWeight = FontWeight.Bold)
+    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(label, style = MaterialTheme.typography.titleLarge, color = TxtPrimary)
         if (type == "fuel") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(true to t("m_oil"), false to t("m_tire")).forEach { (v, l) ->
-                    Box(
-                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (oil == v) Brand.copy(alpha = .15f) else Ink3)
-                            .border(1.dp, if (oil == v) Brand else LineDim, RoundedCornerShape(14.dp)).clickable { oil = v }.padding(12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(l, color = if (oil == v) Brand else TxtPrimary, fontWeight = FontWeight.Bold) }
-                }
-            }
+            Segmented(t("svc_fuel"), listOf(true to t("m_oil"), false to t("m_tire")), oil) { oil = it }
             if (oil) {
-                OutlinedTextField(odo, { odo = it.filter(Char::isDigit) }, label = { Text(t("odometer")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), colors = brandFieldColors(), shape = RoundedCornerShape(14.dp))
-                OutlinedTextField(odoNext, { odoNext = it.filter(Char::isDigit) }, label = { Text(t("odo_next")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), colors = brandFieldColors(), shape = RoundedCornerShape(14.dp))
-            } else {
-                OutlinedTextField(tires, { tires = it.filter(Char::isDigit).take(1) }, label = { Text(t("tires_count")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), colors = brandFieldColors(), shape = RoundedCornerShape(14.dp))
-            }
+                HField(t("odometer"), odo, { odo = it.filter(Char::isDigit) }, keyboard = KeyboardType.Number)
+                HField(t("odo_next"), odoNext, { odoNext = it.filter(Char::isDigit) }, keyboard = KeyboardType.Number)
+            } else HField(t("tires_count"), tires, { tires = it.filter(Char::isDigit).take(1) }, keyboard = KeyboardType.Number)
         }
-        if (type == "advance") {
-            OutlinedTextField(amount, { amount = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text(t("amount")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), colors = brandFieldColors(), shape = RoundedCornerShape(14.dp))
-        }
-        if (type == "accident") {
-            OutlinedTextField(odo, { odo = it.filter(Char::isDigit) }, label = { Text(t("odometer")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), colors = brandFieldColors(), shape = RoundedCornerShape(14.dp))
-        }
+        if (type == "advance") HField(t("amount"), amount, { amount = it.filter { c -> c.isDigit() || c == '.' } }, keyboard = KeyboardType.Decimal)
+        if (type == "accident") HField(t("odometer"), odo, { odo = it.filter(Char::isDigit) }, keyboard = KeyboardType.Number)
         val ph = when (type) { "complaint" -> t("c_ph"); "accident" -> t("a_ph"); "leave" -> t("l_ph"); "advance" -> t("adv_ph"); else -> t("note_opt") }
-        OutlinedTextField(details, { details = it }, label = { Text(if (type == "fuel") t("note_opt") else t("details")) }, placeholder = { Text(ph) },
-            minLines = 3, modifier = Modifier.fillMaxWidth(), colors = brandFieldColors(), shape = RoundedCornerShape(14.dp))
+        HField(if (type == "fuel") t("note_opt") else t("details"), details, { details = it }, placeholder = ph, multiline = true)
         if (type == "advance") {
             val bank = maskTail(data?.driver?.iban) ?: maskTail(data?.driver?.bank_account)
-            if (bank != null) Text(tf("adv_bank", "b" to bank), color = TxtDim, style = MaterialTheme.typography.bodySmall)
-        }
-        if (type != "advance" && type != "leave") {
-            OutlinedButton(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                Text(if (photo != null) t("photo_added") else t("add_photo"), color = if (photo != null) Green else TxtPrimary)
+            if (bank != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ink3).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Lc(R.drawable.lc_landmark, TxtDim, 18.dp); Spacer(Modifier.width(10.dp))
+                Text(tf("adv_bank", "b" to bank), color = TxtDim, fontSize = 12.sp)
             }
         }
+        if (type != "advance" && type != "leave") PhotoPickerBox(t("photos"), t("add_photo_s"), photo != null) { picker.launch("image/*") }
         msg?.let { (ok, m) -> Text(m, color = if (ok) Green else Red, style = MaterialTheme.typography.bodyMedium) }
-        Button(
-            onClick = {
+        PrimaryButton(if (busy) t("sending") else t("send"), loading = busy) {
                 // الصيانة: نص منظّم بالعربية لأنه يُقرأ في لوحة الإدارة
                 val det = if (type == "fuel") {
                     (if (oil) "🛢️ صيانة دورية — غيار زيت\n• قراءة العداد الحالية: ${odo.ifBlank { "—" }} كم\n• قراءة العداد القادمة: ${odoNext.ifBlank { "—" }} كم"
                      else "🛞 صيانة دورية — غيار كفر\n• عدد الكفرات المُغيَّرة: ${tires.ifBlank { "1" }}") +
                         (if (details.isNotBlank()) "\n💬 ملاحظة: ${details.trim()}" else "")
                 } else details.trim()
-                if (type != "fuel" && det.isBlank()) { msg = false to needDetails; return@Button }
-                if (type == "advance" && amount.toDoubleOrNull() == null) { msg = false to needAmount; return@Button }
+                if (type != "fuel" && det.isBlank()) { msg = false to needDetails; return@PrimaryButton }
+                if (type == "advance" && amount.toDoubleOrNull() == null) { msg = false to needAmount; return@PrimaryButton }
                 busy = true; msg = null
                 scope.launch {
                     val bytes = photo?.let { compressPhoto(ctx, it) }
@@ -238,9 +230,7 @@ private fun ServiceForm(type: String, label: String, baseUrl: String, nid: Strin
                     if (r.ok) { msg = true to (r.message ?: sentOk); kotlinx.coroutines.delay(1200); onDone() }
                     else msg = false to (r.error ?: "Error")
                 }
-            },
-            enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp),
-        ) { Text(if (busy) t("sending") else t("send"), fontWeight = FontWeight.Bold) }
+        }
     }
 }
 

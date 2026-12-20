@@ -2,52 +2,56 @@ package com.masar.portal.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.masar.portal.R
 import com.masar.portal.i18n.LocalLang
+import com.masar.portal.i18n.isEn
 import com.masar.portal.i18n.t
-import com.masar.portal.i18n.tf
 import com.masar.portal.model.LoginDriver
 import com.masar.portal.network.MasarApi
+import com.masar.portal.ui.components.*
 import com.masar.portal.ui.theme.*
 import kotlinx.coroutines.launch
 
 @Composable
-fun brandFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = Brand, unfocusedBorderColor = Ink4, focusedLabelColor = Brand,
-    cursorColor = Brand, focusedContainerColor = Ink3, unfocusedContainerColor = Ink3,
-)
+fun brandFieldColors() = brandFieldColorsRound()
+
+/** تصحيح الرابط وفحصه */
+private suspend fun checkUrl(raw: String, lang: String): Pair<String?, String?> {
+    var u = raw.trim().trimEnd('/')
+    if (u.isBlank() || !u.contains('.')) return null to "invalid"
+    if (!u.startsWith("http")) u = "https://$u"
+    val (ok, e) = MasarApi(u, lang).pingWithError()
+    return if (ok) u to null else null to e
+}
 
 @Composable
-private fun AuthShell(onLang: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onLang) { Text(if (LocalLang.current == "en") "🌐 عربي" else "🌐 English", color = TxtSoft) }
+private fun AuthShell(onLang: () -> Unit, footer: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { LangToggle(isEn(), onLang) }
+        Spacer(Modifier.height(40.dp))
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(96.dp).heroGlow(28.dp), contentAlignment = Alignment.Center) {
+                Image(painterResource(R.drawable.hadeel_logo), contentDescription = null, modifier = Modifier.size(60.dp))
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(t("app_name"), style = MaterialTheme.typography.headlineLarge, color = TxtPrimary)
+            Text(t("app_tagline"), fontSize = 14.sp, color = Brand)
         }
-        Spacer(Modifier.height(36.dp))
-        Image(painterResource(R.drawable.hadeel_logo), contentDescription = null, modifier = Modifier.size(96.dp))
-        Spacer(Modifier.height(14.dp))
-        Text(t("app_name"), style = MaterialTheme.typography.headlineLarge, color = TxtPrimary, fontWeight = FontWeight.ExtraBold)
-        Text(t("app_sub"), style = MaterialTheme.typography.bodyMedium, color = Brand)
-        Spacer(Modifier.height(30.dp))
-        content()
+        Spacer(Modifier.height(40.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+        if (footer != null) { Spacer(Modifier.height(32.dp)); Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { footer() } }
     }
 }
 
@@ -59,70 +63,72 @@ fun SetupScreen(onConfigured: (String) -> Unit, onLang: () -> Unit) {
     var err by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val lang = LocalLang.current
-    val invalid = t("setup_invalid")
+    val invalid = t("setup_invalid"); val unreachable = t("setup_unreachable")
     AuthShell(onLang) {
-        Text(t("setup_title"), style = MaterialTheme.typography.titleLarge, color = TxtPrimary, textAlign = TextAlign.Center)
-        Text(t("setup_sub"), style = MaterialTheme.typography.bodySmall, color = TxtDim, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(18.dp))
-        OutlinedTextField(url, { url = it.trim(); err = null }, singleLine = true, label = { Text(t("server_link")) },
-            placeholder = { Text(t("setup_hint")) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), colors = brandFieldColors())
-        err?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Red, style = MaterialTheme.typography.bodySmall) }
-        Spacer(Modifier.height(18.dp))
-        val unreachable = t("setup_unreachable")
-        Button(
-            onClick = {
-                var u = url.trim().trimEnd('/')
-                if (u.isBlank() || !u.contains('.')) { err = invalid; return@Button }
-                if (!u.startsWith("http")) u = "https://$u"
-                busy = true
-                scope.launch {
-                    val (ok, e) = MasarApi(u, lang).pingWithError()
-                    busy = false
-                    if (ok) onConfigured(u) else err = unreachable.replace("{e}", e)
-                }
-            },
-            enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp),
-        ) { if (busy) CircularProgressIndicator(color = OnBrand, modifier = Modifier.size(22.dp)) else Text(t("continue"), fontWeight = FontWeight.Bold) }
+        Column { Text(t("setup_title"), style = MaterialTheme.typography.headlineMedium, color = TxtPrimary)
+            Spacer(Modifier.height(4.dp)); Text(t("setup_sub"), fontSize = 14.sp, color = TxtDim) }
+        HField(t("server_link"), url, { url = it.trim(); err = null }, icon = R.drawable.lc_globe, placeholder = t("setup_hint"), keyboard = KeyboardType.Uri)
+        err?.let { Text(it, color = Red, fontSize = 12.sp) }
+        PrimaryButton(t("continue"), enabled = url.isNotBlank(), loading = busy) {
+            busy = true
+            scope.launch {
+                val (u, e) = checkUrl(url, lang); busy = false
+                if (u != null) onConfigured(u) else err = if (e == "invalid") invalid else unreachable.replace("{e}", e ?: "")
+            }
+        }
     }
 }
 
-/** تسجيل الدخول برقم الإقامة وكلمة المرور */
+/** تسجيل الدخول — مطابق لشاشة Lovable */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LoginScreen(baseUrl: String, onLogin: (String, LoginDriver) -> Unit, onChangeSite: () -> Unit, onLang: () -> Unit) {
+fun LoginScreen(baseUrl: String, onLogin: (String, LoginDriver) -> Unit, onChangeSite: (String) -> Unit, onLang: () -> Unit) {
     var nid by remember { mutableStateOf("") }
     var pwd by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
+    var sheet by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val lang = LocalLang.current
-    val fill = t("fill_all")
-    AuthShell(onLang) {
-        Text(t("login_title"), style = MaterialTheme.typography.titleLarge, color = TxtPrimary)
-        Text(t("login_sub"), style = MaterialTheme.typography.bodySmall, color = TxtDim, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(18.dp))
-        OutlinedTextField(nid, { nid = it.filter { c -> c.isDigit() }; err = null }, singleLine = true, label = { Text(t("iqama")) },
-            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), colors = brandFieldColors())
-        Spacer(Modifier.height(10.dp))
-        OutlinedTextField(pwd, { pwd = it; err = null }, singleLine = true, label = { Text(t("password")) },
-            visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), colors = brandFieldColors())
-        err?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Red, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
-        Spacer(Modifier.height(18.dp))
-        Button(
-            onClick = {
-                if (nid.isBlank() || pwd.isBlank()) { err = fill; return@Button }
-                busy = true
-                scope.launch {
-                    val r = MasarApi(baseUrl, lang).login(nid, pwd)
-                    busy = false
-                    if (r.ok && r.token != null && r.driver != null) onLogin(r.token, r.driver) else err = r.error ?: "Error"
+    AuthShell(onLang, footer = {
+        Row(Modifier.clickable { sheet = true }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Lc(R.drawable.lc_settings, TxtDim, 14.dp); Spacer(Modifier.width(6.dp))
+            Text(t("server_link"), fontSize = 12.sp, color = TxtDim)
+        }
+    }) {
+        Column { Text(t("login_title"), style = MaterialTheme.typography.headlineMedium, color = TxtPrimary)
+            Spacer(Modifier.height(4.dp)); Text(t("login_sub"), fontSize = 14.sp, color = TxtDim) }
+        HField(t("iqama"), nid, { nid = it.filter(Char::isDigit); err = null }, icon = R.drawable.lc_id_card, keyboard = KeyboardType.Number)
+        HField(t("password"), pwd, { pwd = it; err = null }, icon = R.drawable.lc_lock, password = true)
+        err?.let { Text(it, color = Red, fontSize = 13.sp) }
+        Spacer(Modifier.height(4.dp))
+        PrimaryButton(t("sign_in"), enabled = nid.isNotBlank() && pwd.isNotBlank(), loading = busy) {
+            busy = true
+            scope.launch {
+                val r = MasarApi(baseUrl, lang).login(nid, pwd); busy = false
+                if (r.ok && r.token != null && r.driver != null) onLogin(r.token, r.driver) else err = r.error ?: "Error"
+            }
+        }
+    }
+    if (sheet) {
+        var url by remember { mutableStateOf(baseUrl.removePrefix("https://").removePrefix("http://")) }
+        var e2 by remember { mutableStateOf<String?>(null) }
+        var b2 by remember { mutableStateOf(false) }
+        val unreachable = t("setup_unreachable"); val invalid = t("setup_invalid")
+        ModalBottomSheet(onDismissRequest = { sheet = false }, containerColor = Ink2) {
+            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(t("server_link"), style = MaterialTheme.typography.titleLarge, color = TxtPrimary)
+                HField("URL", url, { url = it.trim(); e2 = null }, keyboard = KeyboardType.Uri)
+                Text(t("server_hint"), fontSize = 12.sp, color = TxtDim)
+                e2?.let { Text(it, color = Red, fontSize = 12.sp) }
+                PrimaryButton(t("save"), loading = b2) {
+                    b2 = true
+                    scope.launch {
+                        val (u, e) = checkUrl(url, lang); b2 = false
+                        if (u != null) { sheet = false; onChangeSite(u) } else e2 = if (e == "invalid") invalid else unreachable.replace("{e}", e ?: "")
+                    }
                 }
-            },
-            enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp),
-        ) { if (busy) CircularProgressIndicator(color = OnBrand, modifier = Modifier.size(22.dp)) else Text(t("sign_in"), fontWeight = FontWeight.Bold) }
-        Spacer(Modifier.height(10.dp))
-        TextButton(onClick = onChangeSite) { Text("⚙️ " + t("server_link") + ": " + baseUrl.removePrefix("https://").removePrefix("http://"), color = TxtDim, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
     }
 }

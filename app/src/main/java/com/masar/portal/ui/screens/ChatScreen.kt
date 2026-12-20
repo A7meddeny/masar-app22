@@ -3,6 +3,7 @@ package com.masar.portal.ui.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,12 +22,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.masar.portal.MasarApp
 import com.masar.portal.R
 import com.masar.portal.i18n.LocalLang
 import com.masar.portal.i18n.t
 import com.masar.portal.model.ChatMessage
 import com.masar.portal.network.MasarApi
+import com.masar.portal.ui.components.Lc
 import com.masar.portal.ui.components.brandFieldColorsRound
 import com.masar.portal.ui.theme.*
 import kotlinx.coroutines.delay
@@ -70,8 +73,8 @@ fun ChatScreen(baseUrl: String, nid: String, token: String, onMessages: (List<Ch
             }
             Spacer(Modifier.width(12.dp))
             Column {
-                Text(t("supervisor"), color = TxtPrimary, fontWeight = FontWeight.Bold)
-                Text(t("chat_sub"), color = Green, style = MaterialTheme.typography.labelSmall)
+                Text(t("supervisor"), color = TxtPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp, fontFamily = Tajawal)
+                Text(t("online"), color = Green, fontSize = 12.sp)
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(LineDim))
@@ -99,23 +102,24 @@ fun ChatScreen(baseUrl: String, nid: String, token: String, onMessages: (List<Ch
         err?.let { Text(it, color = Red, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp)) }
         if (canReply) {
             Row(Modifier.fillMaxWidth().background(Ink2).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(draft, { draft = it; err = null }, placeholder = { Text(t("type_msg")) }, maxLines = 4,
-                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(24.dp), colors = brandFieldColorsRound(),
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content))
+                OutlinedTextField(draft, { draft = it; err = null }, placeholder = { Text(t("type_msg"), fontSize = 14.sp, color = TxtDim) }, maxLines = 4,
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp), shape = RoundedCornerShape(50), colors = brandFieldColorsRound(),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = TxtPrimary, textDirection = TextDirection.Content))
                 Spacer(Modifier.width(8.dp))
-                FilledIconButton(
-                    onClick = {
-                        val text = draft.trim(); if (text.isEmpty() || sending) return@FilledIconButton
-                        sending = true
-                        scope.launch {
-                            val r = api.sendChat(nid, token, text)
-                            sending = false
-                            if (r.ok) { draft = ""; load() } else err = r.error
-                        }
-                    },
-                    enabled = draft.isNotBlank() && !sending, modifier = Modifier.size(48.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = Brand, contentColor = OnBrand),
-                ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = t("send")) }
+                val canSend = draft.isNotBlank() && !sending
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape).background(if (canSend) Brand else Brand.copy(alpha = .4f))
+                        .clickable(enabled = canSend) {
+                            val text = draft.trim()
+                            sending = true
+                            scope.launch {
+                                val r = api.sendChat(nid, token, text)
+                                sending = false
+                                if (r.ok) { draft = ""; load() } else err = r.error
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) { Lc(com.masar.portal.R.drawable.lc_send_horizontal, OnBrand, 20.dp, mirrorRtl = true) }
             }
         } else if (loaded) {
             Text(t("chat_readonly"), color = TxtDim, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall,
@@ -129,20 +133,20 @@ private fun Bubble(m: ChatMessage) {
     val mine = m.mine || m.sender == "driver"
     Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
         Column(
-            Modifier.widthIn(max = 300.dp)
+            Modifier.fillMaxWidth(0.82f).wrapContentWidth(if (mine) Alignment.End else Alignment.Start)
                 .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = if (mine) 18.dp else 4.dp, bottomEnd = if (mine) 4.dp else 18.dp))
                 .background(if (mine) Brand else Ink2)
                 .then(if (mine) Modifier else Modifier.border(1.dp, LineDim, RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 18.dp)))
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
             m.body.split("\n\n").forEach { p ->
-                Text(p, color = if (mine) OnBrand else TxtPrimary, style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
+                Text(p, color = if (mine) OnBrand else TxtPrimary, style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content, lineHeight = 22.sp),
                     modifier = Modifier.padding(vertical = 1.dp))
             }
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 if (!mine && !m.user_name.isNullOrBlank()) Text(m.user_name + " · ", color = TxtDim, style = MaterialTheme.typography.labelSmall)
-                Text(hhmm(m.created_at), color = if (mine) OnBrand.copy(alpha = .65f) else TxtDim, style = MaterialTheme.typography.labelSmall)
-                if (mine) Text(if (m.read_at != null) " ✓✓" else " ✓", color = OnBrand.copy(alpha = .7f), style = MaterialTheme.typography.labelSmall)
+                Text(hhmm(m.created_at), color = if (mine) OnBrand.copy(alpha = .7f) else TxtDim, fontSize = 10.sp)
+                if (mine) { Spacer(Modifier.width(4.dp)); Lc(if (m.read_at != null) com.masar.portal.R.drawable.lc_check_check else com.masar.portal.R.drawable.lc_check, OnBrand.copy(alpha = .7f), 14.dp) }
             }
         }
     }

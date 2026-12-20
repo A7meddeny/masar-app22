@@ -31,6 +31,16 @@ fun trf(lang: String, key: String, vararg args: Pair<String, Any?>): String {
 fun tf(key: String, vararg args: Pair<String, Any?>): String = trf(LocalLang.current, key, *args)
 
 private val AR = mapOf(
+    "mark_all_read" to "تحديد الكل كمقروء",
+    "photos" to "الصور",
+    "add_photo_s" to "إضافة صورة",
+    "save" to "حفظ",
+    "server_hint" to "الرابط الذي يعطيك إياه المشرف لنظام هديل السريع",
+    "online" to "متصل",
+    "app_tagline" to "تطبيق المندوب",
+    "wd" to "أحد,إثنين,ثلاثاء,أربعاء,خميس,جمعة,سبت",
+    "selfie_detail" to "أيام التحقق المنجزة من المطلوبة",
+    "net_note" to "حسب البيانات المرفوعة حتى الآن",
     "app_name" to "هديل السريع",
     "app_sub" to "تطبيق المندوب",
     // الإعداد والدخول
@@ -189,6 +199,16 @@ private val AR = mapOf(
 )
 
 private val EN = mapOf(
+    "mark_all_read" to "Mark all read",
+    "photos" to "Photos",
+    "add_photo_s" to "Add photo",
+    "save" to "Save",
+    "server_hint" to "The Hadeel Express system link your supervisor gave you",
+    "online" to "Online",
+    "app_tagline" to "Driver App",
+    "wd" to "Sun,Mon,Tue,Wed,Thu,Fri,Sat",
+    "selfie_detail" to "Verified days out of required",
+    "net_note" to "Based on data uploaded so far",
     "app_name" to "Hadeel Express",
     "app_sub" to "Driver App",
     "setup_title" to "Welcome to Hadeel Express",

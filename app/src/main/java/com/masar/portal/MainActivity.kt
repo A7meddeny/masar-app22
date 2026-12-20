@@ -11,14 +11,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
                             PushManager.register(app)
                         }
                     },
-                    onChangeSite = { scope.launch { app.session.clearAll(); session = app.session.snapshot() } },
+                    onChangeSite = { url -> scope.launch { app.session.saveBaseUrl(url); session = app.session.snapshot() } },
                     onLang = toggleLang,
                 )
                 else -> MainShell(s.copy(lang = lang), lang, toggleLang, onLogout = {
@@ -115,6 +115,7 @@ class MainActivity : ComponentActivity() {
         var sub by remember { mutableStateOf<String?>(null) }   // شاشة فرعية: iforms / pdf
         var me by remember { mutableStateOf<MeResponse?>(null) }
         var loading by remember { mutableStateOf(true) }
+        var loadError by remember { mutableStateOf<String?>(null) }
         var refresh by remember { mutableIntStateOf(0) }
         var chatUnread by remember { mutableIntStateOf(0) }
         var notifLast by remember { mutableIntStateOf(0) }
@@ -140,8 +141,8 @@ class MainActivity : ComponentActivity() {
             val r = api.fetchMe(nid, token)
             if (!r.ok && ((r.error ?: "").contains("الجلسة منتهية") || (r.error ?: "").contains("Session expired"))) { onLogout(); return@LaunchedEffect }
             if (r.ok) {
-                me = r; chatUnread = r.chat_unread ?: 0; notifLast = r.notif_last_id ?: 0
-            }
+                me = r; loadError = null; chatUnread = r.chat_unread ?: 0; notifLast = r.notif_last_id ?: 0
+            } else loadError = r.error
             loading = false
             // آخر رسالة من المشرف للرئيسية
             val c = api.fetchChatPeek(nid, token)
@@ -189,31 +190,48 @@ class MainActivity : ComponentActivity() {
         Scaffold(
             containerColor = Ink,
             bottomBar = {
-                if (sub == null) NavigationBar(containerColor = Ink2, tonalElevation = 0.dp) {
+                if (sub == null) {
                     val items = buildList {
-                        add(Triple(Tab.Home, t("tab_home"), Icons.Default.Home))
-                        add(Triple(Tab.Services, t("tab_services"), Icons.Default.GridView))
-                        if (ui.tab_chat) add(Triple(Tab.Chat, t("tab_chat"), Icons.Default.Chat))
-                        if (ui.tab_notifications) add(Triple(Tab.Notifications, t("tab_notifications"), Icons.Default.Notifications))
-                        add(Triple(Tab.Profile, t("tab_profile"), Icons.Default.AccountCircle))
+                        add(Triple(Tab.Home, t("tab_home"), R.drawable.lc_house))
+                        add(Triple(Tab.Services, t("tab_services"), R.drawable.lc_layout_grid))
+                        if (ui.tab_chat) add(Triple(Tab.Chat, t("tab_chat"), R.drawable.lc_message_circle))
+                        if (ui.tab_notifications) add(Triple(Tab.Notifications, t("tab_notifications"), R.drawable.lc_bell))
+                        add(Triple(Tab.Profile, t("tab_profile"), R.drawable.lc_user))
                     }
-                    items.forEach { (tb, label, icon) ->
-                        val badge = when (tb) {
-                            Tab.Chat -> chatUnread
-                            Tab.Notifications -> if (notifLast > notifSeen) 1 else 0
-                            Tab.Services -> me?.iforms_count ?: 0
-                            else -> 0
+                    Column(Modifier.fillMaxWidth().background(Ink.copy(alpha = 0.97f)).navigationBarsPadding()) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(LineDim))
+                        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            items.forEach { (tb, label, icon) ->
+                                val badge = when (tb) {
+                                    Tab.Chat -> chatUnread
+                                    Tab.Notifications -> if (notifLast > notifSeen) 1 else 0
+                                    Tab.Services -> me?.iforms_count ?: 0
+                                    else -> 0
+                                }
+                                val sel = tab == tb
+                                val c = if (sel) Brand else TxtDim
+                                Column(
+                                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp))
+                                        .clickable { tab = tb; sub = null; if (tb == Tab.Chat) chatUnread = 0 },
+                                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Box {
+                                        com.masar.portal.ui.components.Lc(icon, c, 22.dp)
+                                        if (badge > 0) {
+                                            val dot = tb == Tab.Notifications
+                                            Box(Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp)
+                                                .defaultMinSize(minWidth = if (dot) 8.dp else 16.dp, minHeight = if (dot) 8.dp else 16.dp)
+                                                .clip(CircleShape).background(Brand).padding(horizontal = if (dot) 0.dp else 4.dp),
+                                                contentAlignment = Alignment.Center) {
+                                                if (!dot) Text(if (badge > 9) "9+" else "$badge", color = OnBrand, fontSize = 10.sp, fontWeight = FontWeight.Bold, lineHeight = 12.sp)
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(label, color = c, fontSize = 11.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                                }
+                            }
                         }
-                        NavigationBarItem(
-                            selected = tab == tb,
-                            onClick = { tab = tb; sub = null; if (tb == Tab.Chat) chatUnread = 0 },
-                            icon = { NavIcon(icon, label, badge, dot = tb == Tab.Notifications) },
-                            label = { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = OnBrand, selectedTextColor = Brand, indicatorColor = Brand,
-                                unselectedIconColor = TxtDim, unselectedTextColor = TxtDim,
-                            ),
-                        )
                     }
                 }
             },
@@ -222,7 +240,7 @@ class MainActivity : ComponentActivity() {
                 when {
                     sub == "iforms" -> SubPage(onBack = { sub = null; refresh++ }) { com.masar.portal.ui.screens.IFormsScreen(baseUrl, nid, token) }
                     sub == "pdf" -> com.masar.portal.ui.screens.PdfFormsScreen(baseUrl, nid, token, onBack = { sub = null })
-                    tab == Tab.Home -> HomeScreen(me, session.name ?: "", loading, lastSupMsg, chatUnread,
+                    tab == Tab.Home -> HomeScreen(me, session.name ?: "", loading, loadError, lastSupMsg, chatUnread,
                         onOpenChat = { tab = Tab.Chat; chatUnread = 0 }, onRefresh = { refresh++ })
                     tab == Tab.Services -> ServicesScreen(baseUrl, nid, token, me, onSubmitted = { refresh++ },
                         onOpenForms = { pdf -> sub = if (pdf) "pdf" else "iforms" })
@@ -239,18 +257,10 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun NavIcon(icon: ImageVector, label: String, badge: Int, dot: Boolean) {
-        if (badge > 0) BadgedBox(badge = {
-            Badge(containerColor = Red) { if (!dot) Text(if (badge > 9) "9+" else "$badge", color = TxtPrimary) }
-        }) { Icon(icon, contentDescription = label) }
-        else Icon(icon, contentDescription = label)
-    }
-
-    @Composable
     private fun SubPage(onBack: () -> Unit, content: @Composable () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("back"), tint = TxtPrimary) }
+                IconButton(onClick = onBack) { com.masar.portal.ui.components.Lc(R.drawable.lc_arrow_right, TxtPrimary, 22.dp, mirrorRtl = true) }
                 Text(t("svc_forms"), color = TxtPrimary, fontWeight = FontWeight.Bold)
             }
             Box(Modifier.weight(1f)) { content() }

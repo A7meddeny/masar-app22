@@ -5,10 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,6 +16,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.masar.portal.BuildConfig
+import com.masar.portal.R
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import com.masar.portal.i18n.isEn
 import com.masar.portal.i18n.t
 import com.masar.portal.i18n.tf
@@ -41,10 +40,10 @@ fun ProfileScreen(
     var confirm by remember { mutableStateOf(false) }
 
     Column(
-        Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(t("driver_details"), style = MaterialTheme.typography.headlineLarge, color = TxtPrimary, fontWeight = FontWeight.ExtraBold)
+        Text(t("driver_details"), style = MaterialTheme.typography.headlineLarge, color = TxtPrimary)
 
         HeroCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -109,9 +108,9 @@ fun ProfileScreen(
         val s = data?.salary
         if (ui.prof_salary && s != null) SectionCard(title = t("expected_salary")) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ink3).padding(16.dp)) {
-                Text(t("net"), color = TxtDim, style = MaterialTheme.typography.labelMedium)
+                Text(t("net"), color = TxtDim, fontSize = 12.sp)
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(fmtNum(s.net.toLong()), color = Brand, fontWeight = FontWeight.Black, fontSize = 32.sp)
+                    Text(fmtNum(s.net.toLong()), color = Brand, fontFamily = Tajawal, fontWeight = FontWeight.Black, fontSize = 32.sp)
                     Spacer(Modifier.width(6.dp))
                     Text(t("sar"), color = TxtDim, modifier = Modifier.padding(bottom = 6.dp))
                 }
@@ -130,23 +129,32 @@ fun ProfileScreen(
             }
         }
 
+        // التحقق
+        val v = data?.verify
+        if (v?.rate != null && (v.triggered ?: 0) > 0) SectionCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Green.copy(alpha = .15f)), contentAlignment = Alignment.Center) { Lc(R.drawable.lc_shield_check, Green, 20.dp) }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(t("verify"), color = TxtPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("${v.passed ?: 0} / ${v.triggered ?: 0}", color = TxtDim, fontSize = 12.sp)
+                }
+                Text("${(v.rate * 100).toInt()}%", color = Green, fontFamily = Tajawal, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+            }
+        }
+
         SectionCard(title = t("settings")) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Language, null, tint = TxtDim); Spacer(Modifier.width(12.dp))
-                Text(t("language"), color = TxtPrimary, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = onToggleLang, shape = RoundedCornerShape(50)) { Text(if (isEn()) "عربي" else "English", color = Brand) }
+            SettingRow(R.drawable.lc_globe, t("language")) {
+                Box(Modifier.clip(RoundedCornerShape(50)).border(1.dp, Brand.copy(alpha = .5f), RoundedCornerShape(50)).clickable(onClick = onToggleLang)
+                    .padding(horizontal = 14.dp, vertical = 6.dp)) { Text(if (isEn()) "عربي" else "English", color = Brand, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             }
             ThinDivider()
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Notifications, null, tint = TxtDim); Spacer(Modifier.width(12.dp))
-                Text(t("notif_setting"), color = TxtPrimary, modifier = Modifier.weight(1f))
-                Switch(checked = notifEnabled, onCheckedChange = { if (!notifEnabled) onEnableNotif() },
-                    colors = SwitchDefaults.colors(checkedTrackColor = Brand, checkedThumbColor = OnBrand))
-            }
+            SettingRow(R.drawable.lc_bell, t("notif_setting")) { HSwitch(notifEnabled) { if (!notifEnabled) onEnableNotif() } }
             ThinDivider()
-            TextButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.AutoMirrored.Filled.Logout, null, tint = Red); Spacer(Modifier.width(10.dp))
-                Text(t("sign_out"), color = Red, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { confirm = true }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Red.copy(alpha = .12f)), contentAlignment = Alignment.Center) { Lc(R.drawable.lc_log_out, Red, 18.dp, mirrorRtl = true) }
+                Spacer(Modifier.width(12.dp))
+                Text(t("sign_out"), color = Red, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
             }
         }
         Text("${t("app_version")} ${BuildConfig.VERSION_NAME}", color = TxtDim, style = MaterialTheme.typography.labelSmall,
@@ -160,4 +168,14 @@ fun ProfileScreen(
         confirmButton = { TextButton(onClick = { confirm = false; onLogout() }) { Text(t("yes"), color = Red) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(t("no"), color = TxtPrimary) } },
     )
+}
+
+@Composable
+private fun SettingRow(icon: Int, label: String, trailing: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Ink3), contentAlignment = Alignment.Center) { Lc(icon, TxtDim, 18.dp) }
+        Spacer(Modifier.width(12.dp))
+        Text(label, color = TxtPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        trailing()
+    }
 }

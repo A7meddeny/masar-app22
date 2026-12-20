@@ -11,11 +11,11 @@ android {
 
     defaultConfig {
         // اسم حزمة مستقل — لا يتعارض مع تطبيق الصيانة (com.masar.maintenance) ولا مع تطبيق المناديب القديم
-        applicationId = "com.alhadeel.driver"
+        applicationId = "com.masar.maintenance"
         minSdk = 24
         targetSdk = 34
-        versionCode = 22
-        versionName = "2.0.2"
+        versionCode = 23
+        versionName = "2.0.3"
         resourceConfigurations += listOf("ar", "en")
         vectorDrawables { useSupportLibrary = true }
     }
