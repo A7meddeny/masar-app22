@@ -14,8 +14,8 @@ android {
         applicationId = "com.masar.maintenance"
         minSdk = 24
         targetSdk = 34
-        versionCode = 20
-        versionName = "2.0.0"
+        versionCode = 21
+        versionName = "2.0.1"
         resourceConfigurations += listOf("ar", "en")
         vectorDrawables { useSupportLibrary = true }
     }
@@ -27,6 +27,10 @@ android {
             storePassword = "Hadeel@2026"
             keyAlias = "hadeel"
             keyPassword = "Hadeel@2026"
+            // توقيع v1 + v2 + v3 — يتوافق مع كل أجهزة أندرويد ومثبّتات الملفات
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
     }
 
