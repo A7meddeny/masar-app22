@@ -39,6 +39,108 @@ data class MeResponse(
     val verify: VerifyInfo? = null,              // 📷 معدّل التحقق Selfie
     val account_status: String? = null,          // active / on_leave / inactive
     val iforms_count: Int? = null,               // عدد النماذج التفاعلية المعلّقة
+    val followup: FollowupInfo? = null,          // 📋 آخر شيت متابعة من المشرف
+    val vda_week: List<VdaDay> = emptyList(),    // آخر 7 أيام صلاحية
+    val ui: UiSettings? = null,                  // 🎛️ ما يظهر/يُخفى (من لوحة المشرف)
+    val chat_unread: Int? = null,
+    val notif_last_id: Int? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class FollowupInfo(
+    val date: String? = null,
+    val days: Int? = null,
+    val delivered: Int? = null,
+    val hours: Double? = null,
+    val on_time: Double? = null,
+    val delivery_time: Double? = null,
+    val acceptance_sec: Double? = null,
+    val over55: Int? = null,
+    val cancelled: Int? = null,
+    val vda: Int? = null,
+    val score: String? = null,
+    val should_days: Int? = null,
+    val tips: List<String> = emptyList(),
+    val tips_en: List<String> = emptyList(),
+)
+
+@Serializable
+data class VdaDay(val d: String, val s: Int? = null)
+
+/** إعدادات العرض — الافتراضي: كل شيء ظاهر */
+@Serializable
+data class UiSettings(
+    val announce: Boolean = true,
+    val home_month: Boolean = true,
+    val home_level: Boolean = true,
+    val home_followup: Boolean = true,
+    val home_tips: Boolean = true,
+    val home_vda: Boolean = true,
+    val home_last_day: Boolean = true,
+    val home_verify: Boolean = true,
+    val svc_complaint: Boolean = true,
+    val svc_accident: Boolean = true,
+    val svc_fuel: Boolean = true,
+    val svc_leave: Boolean = true,
+    val svc_advance: Boolean = true,
+    val svc_forms: Boolean = true,
+    val tab_requests: Boolean = true,
+    val tab_chat: Boolean = true,
+    val chat_driver_reply: Boolean = true,
+    val tab_notifications: Boolean = true,
+    val prof_personal: Boolean = true,
+    val prof_car: Boolean = true,
+    val prof_documents: Boolean = true,
+    val prof_bank: Boolean = true,
+    val prof_salary: Boolean = true,
+    val announcement: String = "",
+    val announcement_en: String = "",
+)
+
+@Serializable
+data class ChatMessage(
+    val id: Int,
+    val sender: String,
+    val user_name: String? = null,
+    val body: String,
+    val created_at: String? = null,
+    val read_at: String? = null,
+    val mine: Boolean = false,
+)
+
+@Serializable
+data class ChatResponse(
+    val ok: Boolean,
+    val messages: List<ChatMessage> = emptyList(),
+    val can_reply: Boolean = true,
+    val error: String? = null,
+    val auth: Boolean? = null,
+)
+
+@Serializable
+data class NotificationItem(
+    val id: Int,
+    val kind: String = "general",
+    val title: String,
+    val body: String? = null,
+    val ref_type: String? = null,
+    val ref_id: String? = null,
+    val created_at: String? = null,
+)
+
+@Serializable
+data class NotificationsResponse(
+    val ok: Boolean,
+    val notifications: List<NotificationItem> = emptyList(),
+    val error: String? = null,
+)
+
+@Serializable
+data class BadgesResponse(
+    val ok: Boolean,
+    val chat_unread: Int = 0,
+    val notif_last_id: Int = 0,
     val error: String? = null,
 )
 
@@ -165,10 +267,10 @@ data class BrandResponse(
 
 @Serializable
 data class BrandInfo(
-    val app_name: String = "مسار - المناديب",
-    val short: String = "مسار",
+    val app_name: String = "هديل السريع - المناديب",
+    val short: String = "هديل السريع",
     val logo: String = "assets/logo.png",
-    val primary: String = "#f04d45",
+    val primary: String = "#f5c518",
     val track_enabled: Int = 0,
 )
 
@@ -177,6 +279,7 @@ data class SimpleResponse(
     val ok: Boolean,
     val error: String? = null,
     val message: String? = null,
+    val id: Int? = null,
 )
 
 /* ============================================================

@@ -1,0 +1,56 @@
+name: Build Hadeel Driver APK
+
+on:
+  push:
+    branches: [ hadeel-driver ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build release APK
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon -Dorg.gradle.jvmargs=-Xmx4g 2>&1 | tee build.log
+
+      - name: Publish result to branch hadeel-build
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p /tmp/out
+          cp build.log /tmp/out/build.log || true
+          grep -E "^e: |error:|FAILURE|BUILD (SUCCESSFUL|FAILED)" build.log > /tmp/out/errors.txt || true
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then cp app/build/outputs/apk/release/app-release.apk /tmp/out/HadeelDriver.apk; fi
+          echo "${{ github.sha }} ${{ job.status }}" > /tmp/out/STATUS
+          cd /tmp/out
+          git init -q -b hadeel-build
+          git config user.name "build-bot"; git config user.email "build-bot@users.noreply.github.com"
+          git add -A && git commit -qm "build ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" hadeel-build
+
+      - name: Upload APK artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HadeelDriver-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 30

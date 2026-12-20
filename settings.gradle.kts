@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "MasarPortal"
+rootProject.name = "HadeelDriver"
 include(":app")

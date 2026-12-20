@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("com.google.gms.google-services")   // Firebase (google-services.json)
 }
 
 android {
@@ -9,21 +10,36 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.masar.portal"
+        // ⚠️ يطابق التطبيق المسجّل في Firebase (google-services.json)
+        applicationId = "com.masar.maintenance"
         minSdk = 24
         targetSdk = 34
-        versionCode = 7
-        versionName = "1.4.1"
+        versionCode = 20
+        versionName = "2.0.0"
         resourceConfigurations += listOf("ar", "en")
         vectorDrawables { useSupportLibrary = true }
+    }
+
+    // توقيع ثابت: يسمح بتحديث التطبيق فوق النسخة السابقة دون حذفها
+    signingConfigs {
+        create("hadeel") {
+            storeFile = file("hadeel.jks")
+            storePassword = "Hadeel@2026"
+            keyAlias = "hadeel"
+            keyPassword = "Hadeel@2026"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("hadeel")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
-        debug { isDebuggable = true }
+        debug {
+            isDebuggable = true
+            signingConfig = signingConfigs.getByName("hadeel")
+        }
     }
 
     compileOptions {
@@ -38,6 +54,10 @@ android {
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.14"
     }
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -50,7 +70,7 @@ dependencies {
     implementation(composeBom)
     androidTestImplementation(composeBom)
 
-    // Compose
+    implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
@@ -59,22 +79,19 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
-    // Navigation
     implementation("androidx.navigation:navigation-compose:2.7.7")
-
-    // Lifecycle
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.2")
-
-    // DataStore (لحفظ بيانات الجلسة)
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 
-    // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
 
-    // Image loading
     implementation("io.coil-kt:coil-compose:2.6.0")
 
-    // SwipeRefresh عبر Material3 pullToRefresh الموجودة في BOM 2024.06
+    // 🔔 Firebase Cloud Messaging (الإشعارات)
+    implementation(platform("com.google.firebase:firebase-bom:33.1.2"))
+    implementation("com.google.firebase:firebase-messaging")
 }

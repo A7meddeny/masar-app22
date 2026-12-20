@@ -12,9 +12,9 @@ import java.net.URLEncoder
 
 /**
  * عميل HTTP بسيط بدون مكتبات خارجية ثقيلة.
- * يتعامل مع API الموجود في موقع مسار.
+ * يتعامل مع API نظام هديل السريع (api/portal.php).
  */
-class MasarApi(private val baseUrl: String) {
+class MasarApi(private val baseUrl: String, private val lang: String = "ar") {
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -71,7 +71,7 @@ class MasarApi(private val baseUrl: String) {
     suspend fun login(nid: String, password: String): LoginResponse = withContext(Dispatchers.IO) {
         try {
             val body = """{"national_id":${esc(nid)},"password":${esc(password)}}"""
-            val res = httpPost("$baseUrl/api/portal.php?action=app_login", body)
+            val res = httpPost("$baseUrl/api/portal.php?action=app_login&lang=$lang", body)
             json.decodeFromString<LoginResponse>(res)
         } catch (e: Exception) {
             LoginResponse(ok = false, error = "تعذّر الاتصال: ${e.message ?: ""}")
@@ -107,7 +107,7 @@ class MasarApi(private val baseUrl: String) {
             if (amount != null)   sb.append(",\"amount\":$amount")
             if (odometer != null) sb.append(",\"odometer\":$odometer")
             sb.append("}")
-            val res = httpPost("$baseUrl/api/portal.php?action=app_submit", sb.toString())
+            val res = httpPost("$baseUrl/api/portal.php?action=app_submit&lang=$lang", sb.toString())
             json.decodeFromString<SimpleResponse>(res)
         } catch (e: Exception) {
             SimpleResponse(ok = false, error = "تعذّر الإرسال: ${e.message ?: ""}")
@@ -131,7 +131,7 @@ class MasarApi(private val baseUrl: String) {
         }
         try {
             val boundary = "----MasarBoundary" + System.currentTimeMillis()
-            val conn = (URL("$baseUrl/api/portal.php?action=app_submit").openConnection() as HttpURLConnection).apply {
+            val conn = (URL("$baseUrl/api/portal.php?action=app_submit&lang=$lang").openConnection() as HttpURLConnection).apply {
                 connectTimeout = 30000
                 readTimeout = 30000
                 requestMethod = "POST"
@@ -265,6 +265,63 @@ class MasarApi(private val baseUrl: String) {
         } catch (e: Exception) {
             PdfFormsListResponse(ok = false, error = "تعذّر الاتصال: ${e.message ?: ""}")
         }
+    }
+
+    /* ============================================================
+       تطبيق المندوب v2: الأجهزة (FCM)، المحادثة، الإشعارات
+       ============================================================ */
+
+    private fun authJson(nid: String, token: String, extra: String = ""): String =
+        "{\"national_id\":${esc(nid)},\"token\":${esc(token)}" + (if (extra.isNotEmpty()) ",$extra" else "") + "}"
+
+    /** تسجيل جهاز المندوب لاستقبال الإشعارات */
+    suspend fun registerDevice(nid: String, token: String, fcmToken: String, appVersion: String, model: String, lang: String): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                val body = authJson(nid, token, "\"fcm_token\":${esc(fcmToken)},\"platform\":\"android\",\"app_version\":${esc(appVersion)},\"device_model\":${esc(model)},\"lang\":${esc(lang)}")
+                json.decodeFromString<SimpleResponse>(httpPost("$baseUrl/api/portal.php?action=app_register_device", body)).ok
+            } catch (e: Exception) { false }
+        }
+
+    suspend fun unregisterDevice(nid: String, token: String, fcmToken: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            json.decodeFromString<SimpleResponse>(httpPost("$baseUrl/api/portal.php?action=app_unregister_device",
+                authJson(nid, token, "\"fcm_token\":${esc(fcmToken)}"))).ok
+        } catch (e: Exception) { false }
+    }
+
+    /** رسائل المحادثة مع المشرف (وتعليم رسائل المشرف كمقروءة) */
+    suspend fun fetchChat(nid: String, token: String): ChatResponse = withContext(Dispatchers.IO) {
+        try {
+            json.decodeFromString<ChatResponse>(httpGet("$baseUrl/api/portal.php?action=app_chat&nid=${enc(nid)}&token=${enc(token)}"))
+        } catch (e: Exception) { ChatResponse(ok = false, error = "تعذّر الاتصال: ${e.message ?: ""}") }
+    }
+
+    /** آخر رسالة من المشرف (للرئيسية) دون تعليمها كمقروءة */
+    suspend fun fetchChatPeek(nid: String, token: String): ChatMessage? = withContext(Dispatchers.IO) {
+        try {
+            json.decodeFromString<ChatResponse>(httpGet("$baseUrl/api/portal.php?action=app_chat&peek=1&nid=${enc(nid)}&token=${enc(token)}"))
+                .messages.lastOrNull { it.sender == "admin" }
+        } catch (e: Exception) { null }
+    }
+
+    suspend fun sendChat(nid: String, token: String, text: String): SimpleResponse = withContext(Dispatchers.IO) {
+        try {
+            json.decodeFromString<SimpleResponse>(httpPost("$baseUrl/api/portal.php?action=app_chat_send",
+                authJson(nid, token, "\"body\":${esc(text)}")))
+        } catch (e: Exception) { SimpleResponse(ok = false, error = "تعذّر الإرسال: ${e.message ?: ""}") }
+    }
+
+    suspend fun fetchNotifications(nid: String, token: String): NotificationsResponse = withContext(Dispatchers.IO) {
+        try {
+            json.decodeFromString<NotificationsResponse>(httpGet("$baseUrl/api/portal.php?action=app_notifications&nid=${enc(nid)}&token=${enc(token)}"))
+        } catch (e: Exception) { NotificationsResponse(ok = false, error = "تعذّر الاتصال: ${e.message ?: ""}") }
+    }
+
+    suspend fun fetchBadges(nid: String, token: String): BadgesResponse? = withContext(Dispatchers.IO) {
+        try {
+            json.decodeFromString<BadgesResponse>(httpGet("$baseUrl/api/portal.php?action=app_badges&nid=${enc(nid)}&token=${enc(token)}"))
+        } catch (e: Exception) { null }
     }
 
     // ============ Helpers ============
